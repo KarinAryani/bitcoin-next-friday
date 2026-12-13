@@ -43,6 +43,25 @@ if (LINE.trim().length === 0 || LINE.length > 160 || /[\r\n]/.test(LINE)) {
   throw new Error(`entry line fails the gate: ${LINE.length} characters`);
 }
 
+// Judge-criteria guard: "one number, one reason" only scores if the line
+// commits to exactly one price on the named date. A second dollar figure,
+// a range ("$44k-$46k", "between ... and ..."), or a missing/shifted date
+// would read as hedging and dilute the single falsifiable call, so reject
+// those shapes before writing rather than letting a careless edit slip in.
+const dollarFigures = LINE.match(/\$\s?[\d,]+(?:\.\d+)?[kKmM]?/g) ?? [];
+if (dollarFigures.length !== 1) {
+  throw new Error(
+    `entry line must name exactly one price, found ${dollarFigures.length}`,
+  );
+}
+if (/\b(between|range|around|about|roughly|approximately|~|±)\b/i.test(LINE) ||
+    /\$\s?[\d,]+\s*(?:-|–|to)\s*\$?\s?[\d,]+/.test(LINE)) {
+  throw new Error("entry line must not hedge the price as a range/approximation");
+}
+if (!/\bFriday, Dec 18\b/.test(LINE)) {
+  throw new Error("entry line must name the target date: Friday, Dec 18");
+}
+
 function outputDir(): string {
   const flag = process.argv.indexOf("--output");
   if (flag !== -1 && process.argv[flag + 1]) return process.argv[flag + 1];
